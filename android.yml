@@ -1,0 +1,80 @@
+name: Build Noor Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-noor-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare web directory (www)
+        run: |
+          set -e
+          mkdir -p www
+          if [ -f "noor_islamic_app.html" ]; then
+            cp noor_islamic_app.html www/index.html
+          elif [ -f "www/index.html" ]; then
+            echo "Using existing www/index.html"
+          elif [ -f "index.html" ]; then
+            cp index.html www/index.html
+          else
+            echo "Error: noor_islamic_app.html or index.html not found"
+            exit 1
+          fi
+
+      - name: Ensure package.json and Capacitor dependencies
+        run: |
+          set -e
+          if [ ! -f "package.json" ]; then
+            npm init -y
+          fi
+          npm install --no-audit --no-fund @capacitor/core@6 @capacitor/android@6
+          npm install --no-audit --no-fund -D @capacitor/cli@6
+
+      - name: Configure Capacitor
+        run: |
+          set -e
+          if [ ! -f "capacitor.config.json" ]; then
+            cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.noor.madinah",
+            "appName": "نور",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          fi
+
+      
